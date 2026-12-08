@@ -45,7 +45,7 @@ Download from the
 
 | File | For |
 | --- | --- |
-| `SparkyPDF-Setup.exe` | Most people. Installer for any 64-bit Windows 10 or 11 PC, ARM or not. Installs for your account only, adds a Start menu entry, and can be removed again from Windows Settings. |
+| `SparkyPDF-Setup.exe` | Most people. Installer for any 64-bit Windows 10 or 11 PC, ARM or not. Installs into `C:\Program Files\Sparky PDF` for all users (Windows asks for administrator approval once), adds a Start menu entry, and can be removed again from Windows Settings. |
 | `SparkyPDF-arm64.exe` | Portable program for Windows on ARM |
 | `SparkyPDF-x64.exe` | Portable program for ordinary 64-bit PCs |
 
@@ -92,16 +92,20 @@ SparkyPDF.exe "C:\path\to\document.pdf"
 
 ### Making it the default PDF app
 
-Choose **File > Use Sparky PDF for All PDF Files...**, or run:
+The installer registers Sparky PDF for all users and offers, on its last page,
+to open the Windows Settings page where you pick it for `.pdf`. Windows reserves
+that last choice for each user; no program can make it on your behalf.
+
+With a portable copy, choose **File > Use Sparky PDF for All PDF Files...**, or
+run:
 
 ```
 SparkyPDF.exe --register
 ```
 
 This adds Sparky PDF to Windows' list of PDF apps for your account and opens
-Windows Settings, where you pick it for `.pdf`. Windows reserves that last
-choice for you; no program can make it on your behalf. The registration points
-at the program's current location, so run it again after moving the file.
+Windows Settings, where you pick it for `.pdf`. The registration points at the
+program's current location, so run it again after moving the file.
 
 To remove the registration:
 
@@ -109,10 +113,8 @@ To remove the registration:
 SparkyPDF.exe --unregister
 ```
 
-`--register-quiet` registers without opening Settings; installers use it.
-
-Only your own account is touched (`HKEY_CURRENT_USER`); no administrator rights
-are needed.
+`--register-quiet` registers without opening Settings. These options touch only
+your own account (`HKEY_CURRENT_USER`) and need no administrator rights.
 
 ### Damaged files
 

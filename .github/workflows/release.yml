@@ -68,10 +68,11 @@ jobs:
         shell: pwsh
         run: |
           $silent = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
-          $folder = "$env:LOCALAPPDATA\Programs\Sparky PDF"
+          # An all-users install: Program Files, the shared Start menu, machine-wide registration.
+          $folder = "$env:ProgramFiles\Sparky PDF"
           $program = "$folder\SparkyPDF.exe"
-          $shortcut = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Sparky PDF.lnk"
-          $class = 'HKCU:\Software\Classes\SparkyPDF.Document'
+          $shortcut = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Sparky PDF.lnk"
+          $class = 'HKLM:\Software\Classes\SparkyPDF.Document'
 
           $setup = Start-Process dist\SparkyPDF-Setup.exe -ArgumentList $silent -Wait -PassThru
           if ($setup.ExitCode -ne 0) { throw "The installer ended with exit code $($setup.ExitCode)" }
@@ -80,6 +81,8 @@ jobs:
 
           $command = (Get-ItemProperty "$class\shell\open\command").'(default)'
           if ($command -ne "`"$program`" `"%1`"") { throw "Not registered as a PDF app. Open command: $command" }
+          $capabilities = (Get-ItemProperty 'HKLM:\Software\RegisteredApplications').SparkyPDF
+          if ($capabilities -ne 'Software\SparkyPDF\Capabilities') { throw "Not listed among Windows' registered apps" }
 
           $installed = (Get-FileHash $program -Algorithm SHA256).Hash
           $expected = (Get-FileHash dist\SparkyPDF-x64.exe -Algorithm SHA256).Hash
@@ -93,6 +96,7 @@ jobs:
           if (Test-Path $folder) { throw "The program folder is still there after uninstalling" }
           if (Test-Path $shortcut) { throw "The Start menu entry is still there after uninstalling" }
           if (Test-Path $class) { throw "The PDF registration is still there after uninstalling" }
+          if ((Get-ItemProperty 'HKLM:\Software\RegisteredApplications').SparkyPDF) { throw "Still listed among Windows' registered apps after uninstalling" }
           Write-Host "Uninstalled cleanly"
 
       # A record, signed by GitHub, that these exact files were built by this workflow

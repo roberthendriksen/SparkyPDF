@@ -2,7 +2,7 @@
 
 | File | For |
 | --- | --- |
-| `SparkyPDF-Setup.exe` | **Most people.** Installer for any 64-bit Windows 10 or 11 PC, ARM or not. Installs for your account only, adds a Start menu entry and can be removed again from Windows Settings. |
+| `SparkyPDF-Setup.exe` | **Most people.** Installer for any 64-bit Windows 10 or 11 PC, ARM or not. Installs into `C:\Program Files\Sparky PDF` for all users (Windows asks for administrator approval once), adds a Start menu entry and can be removed again from Windows Settings. |
 | `SparkyPDF-arm64.exe` | Portable program for Windows on ARM. No installation: put it anywhere and start it. |
 | `SparkyPDF-x64.exe` | Portable program for ordinary 64-bit PCs. |
 | `SHA256SUMS.txt` | Checksums of the files above. |
