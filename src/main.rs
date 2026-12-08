@@ -30,7 +30,8 @@ use webview2_com::Microsoft::Web::WebView2::Win32::{
     COREWEBVIEW2_PRINT_DIALOG_KIND_BROWSER, ICoreWebView2_16,
 };
 use windows::Win32::System::Registry::{
-    HKEY_CURRENT_USER, REG_SZ, RegDeleteKeyValueW, RegDeleteKeyW, RegDeleteTreeW, RegSetKeyValueW,
+    HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegDeleteKeyW,
+    RegDeleteTreeW, RegGetValueW, RegSetKeyValueW,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_ESCAPE, VK_F11};
 use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify, ShellExecuteW};
@@ -47,6 +48,8 @@ const INTERNAL: &str = "http://sparky.localhost/";
 const MAX_RECENT: usize = 10;
 /// The Windows Settings page where the user picks this reader as the default.
 const DEFAULT_APPS_PAGE: &str = "ms-settings:defaultapps?registeredAppUser=SparkyPDF";
+/// The same page for the copy the installer registered for all users.
+const INSTALLED_APPS_PAGE: &str = "ms-settings:defaultapps?registeredAppMachine=SparkyPDF";
 
 /// Everything that can be asked of the app, from the menu, the keyboard, a page
 /// button, or a dropped file.
@@ -120,6 +123,7 @@ fn main() {
     match std::env::args_os().nth(1) {
         Some(flag) if flag == "--register" => {
             match register_as_pdf_app() {
+                Ok(()) if installed_copy().is_some() => shell_open(INSTALLED_APPS_PAGE),
                 Ok(()) => shell_open(DEFAULT_APPS_PAGE),
                 Err(error) => fatal(&format!("Could not register {APP} with Windows.\n\n{error}")),
             }
@@ -469,6 +473,22 @@ impl App {
     /// Adds the reader to Windows' list of PDF apps, then opens the Settings page
     /// where the user confirms the choice. Windows reserves that last step for the user.
     fn make_default(&self) {
+        if let Some(installed) = installed_copy() {
+            let answer = rfd::MessageDialog::new()
+                .set_parent(&self.window)
+                .set_title(APP)
+                .set_description(format!(
+                    "{APP} is installed for all users in\n{}\n\nWindows Settings will open. There, \
+                     choose {APP} for .pdf. Windows only lets you make that choice yourself.",
+                    installed.parent().unwrap_or(&installed).display()
+                ))
+                .set_buttons(rfd::MessageButtons::OkCancel)
+                .show();
+            if matches!(answer, rfd::MessageDialogResult::Ok) {
+                shell_open(INSTALLED_APPS_PAGE);
+            }
+            return;
+        }
         let answer = rfd::MessageDialog::new()
             .set_parent(&self.window)
             .set_title(APP)
@@ -696,10 +716,41 @@ fn shell_open(target: &str) {
     }
 }
 
+/// The program the installer registered for all users, if that program still exists.
+fn installed_copy() -> Option<PathBuf> {
+    let mut buffer = vec![0u16; 1024];
+    let mut size = (buffer.len() * 2) as u32;
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            w!("Software\\Classes\\SparkyPDF.Document\\shell\\open\\command"),
+            PCWSTR::null(),
+            RRF_RT_REG_SZ,
+            None,
+            Some(buffer.as_mut_ptr().cast()),
+            Some(&mut size),
+        )
+    };
+    if status.is_err() {
+        return None;
+    }
+    let command = String::from_utf16_lossy(&buffer[..(size as usize / 2)]);
+    let exe = command.trim_matches('\0').trim().strip_prefix('"')?.split('"').next()?.to_string();
+    let exe = PathBuf::from(exe);
+    exe.is_file().then_some(exe)
+}
+
 /// Registers this program, for the current user only, as an app that can open PDFs.
 /// This makes it appear under "Open with" and in Settings > Default apps; it does not
 /// change which app is the default.
+///
+/// When the installer has registered Sparky PDF for all users, nothing is written: a
+/// per-user registration would take precedence over the installed copy, and once this
+/// copy is moved or deleted, PDFs would no longer open.
 fn register_as_pdf_app() -> Result<(), String> {
+    if installed_copy().is_some() {
+        return Ok(());
+    }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let exe_name = exe.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let exe = exe.display().to_string();
